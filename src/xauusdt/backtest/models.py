@@ -65,7 +65,8 @@ class BacktestTrade:
     pnl_pct: float
     fee: float
     slippage_cost: float
-    exit_reason: str  # "SL", "TP", "SIGNAL", "EOL", "PARTIAL_TP"
+    exit_reason: str  # "SL", "TP", "SIGNAL", "EOL", "PARTIAL_TP", "BREAK_EVEN"
+    is_break_even: bool = False  # True if this is a break-even SL exit
     is_partial: bool = False  # True if this is a partial exit trade
     # Exit Model Diagnostics (added for BACKTEST-007)
     max_mfe: float = 0.0  # max favorable excursion (price)

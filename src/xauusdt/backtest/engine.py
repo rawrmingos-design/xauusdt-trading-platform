@@ -222,6 +222,12 @@ class BacktestEngine:
         max_mae_pct = (max_mae / self._position.entry_price) * 100 if self._position.entry_price > 0 else 0.0
         atr_at_entry = getattr(candle, "_atr_at_entry", 0.0)
 
+        # Check if this is a Break-Even SL
+        is_break_even = False
+        if reason == "SL" and self._position.is_partial_closed:
+            reason = "BREAK_EVEN"
+            is_break_even = True
+
         trade = BacktestTrade(
             entry_candle_time=self._position.entry_candle_time,
             entry_price=self._position.entry_price,
@@ -234,6 +240,7 @@ class BacktestEngine:
             fee=fee,
             slippage_cost=slippage_cost,
             exit_reason=reason,
+            is_break_even=is_break_even,
             is_partial=partial,
             max_mfe=max_mfe,
             max_mfe_pct=max_mfe_pct,

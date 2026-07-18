@@ -53,7 +53,7 @@ def _analyze(trades: list[BacktestTrade]) -> dict:
         return {}
 
     wins = [t for t in trades if t.pnl > 0]
-    losses = [t for t in trades if t.pnl <= 0]
+    _losses = [t for t in trades if t.pnl <= 0]
     sl_hits = [t for t in trades if t.exit_reason == "SL"]
     tp_hits = [t for t in trades if t.exit_reason == "TP"]
     sig_closes = [t for t in trades if t.exit_reason == "SIGNAL"]

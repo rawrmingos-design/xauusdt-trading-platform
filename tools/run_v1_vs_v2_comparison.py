@@ -123,7 +123,7 @@ async def main() -> None:
     # Was it a quality improvement or just less trades?
     # Was it a quality improvement or just less trades?
     rejected_wr = (rejected_wins / len(rejected_trades) * 100) if rejected_trades else 0
-    rejected_v2_wr = 0.0
+    rejected_v2_wr = 0.0  # noqa: F841
     for t in rejected_trades:
         # Check if this rejected trade would have been a win if taken
         pass # already calculated
