@@ -177,7 +177,7 @@ class BacktestEngine:
         # If partial close, we only close 50% of the position
         close_quantity = self._position.quantity
         if partial:
-            close_quantity = self._position.quantity / 2.0
+            close_quantity = self._position.quantity * getattr(self._position, "partial_tp_ratio", 0.5)
 
         fee = exit_price * close_quantity * self._config.fee_rate
         self._balance -= fee

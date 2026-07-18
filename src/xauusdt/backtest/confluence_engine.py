@@ -67,11 +67,11 @@ class ConfluenceBacktestEngine(BacktestEngine):
         if cfg.improved_exit:
             # Recompute SL distance just in case
             calc_sl_dist = abs(entry_price - sl_price)
-            # Default to 1.0R for partial TP
+            partial_target_dist = calc_sl_dist * cfg.partial_tp_rr
             if side == Side.LONG:
-                partial_tp_price = entry_price + calc_sl_dist
+                partial_tp_price = entry_price + partial_target_dist
             else:
-                partial_tp_price = entry_price - calc_sl_dist
+                partial_tp_price = entry_price - partial_target_dist
 
         self._position = BacktestPosition(
             side=side,
@@ -81,4 +81,5 @@ class ConfluenceBacktestEngine(BacktestEngine):
             stop_loss_price=sl_price,
             take_profit_price=tp_price,
             partial_tp_price=partial_tp_price,
+            partial_tp_ratio=cfg.partial_tp_ratio,
         )

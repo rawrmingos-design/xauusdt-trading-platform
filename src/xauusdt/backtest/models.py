@@ -109,6 +109,7 @@ class BacktestPosition:
     # Improved Exit Model (PROJECT-STRATEGY-003)
     partial_tp_price: float | None = None
     is_partial_closed: bool = False
+    partial_tp_ratio: float = 0.5  # fraction closed on partial TP (default 50%)
 
     def _update_excursions(self, candle: Candle) -> None:
         """Track MFE and MAE during holding."""
