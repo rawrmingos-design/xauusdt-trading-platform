@@ -107,6 +107,8 @@ class Mt5Settings:
                             (required for the write path; default 0 = forbidden)
         MT5_RUN_ID          run identifier for comment prefix (default:
                             "forward-paper-v3-candidate-20260716")
+        MT5_BRIDGE_HOST     bridge server host (default 127.0.0.1)
+        MT5_BRIDGE_PORT     bridge server port (default 9317)
     """
 
     login: int
@@ -118,6 +120,9 @@ class Mt5Settings:
     login_file: str = ""
     magic: int = 0
     run_id: str = "forward-paper-v3-candidate-20260716"
+    bridge_host: str = "127.0.0.1"
+    bridge_port: int = 9317
+    bridge_enabled: bool = False
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Mt5Settings:
@@ -167,6 +172,10 @@ class Mt5Settings:
             login_file=login_file,
             magic=magic_int,
             run_id=e.get("MT5_RUN_ID", "forward-paper-v3-candidate-20260716").strip(),
+            bridge_host=e.get("MT5_BRIDGE_HOST", "127.0.0.1").strip(),
+            bridge_port=int(e.get("MT5_BRIDGE_PORT", "9317")),
+            bridge_enabled=e.get("MT5_BRIDGE_ENABLED", "false").strip().lower()
+            in {"1", "true", "yes"},
         )
 
     @staticmethod

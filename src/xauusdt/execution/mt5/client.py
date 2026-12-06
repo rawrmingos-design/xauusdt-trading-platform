@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import time
+from datetime import datetime
 from typing import Any
 
 from xauusdt.execution.errors import (
@@ -64,24 +65,40 @@ class Mt5Client:
         last_err: Exception | None = None
         for attempt in range(1, _INIT_RETRIES + 1):
             try:
-                ok = mt5.initialize(
-                    path=self._settings.terminal_path or None,
-                    login=self._settings.login,
-                    password=self._settings.password,
-                    server=self._settings.server,
-                )
+                # If the terminal is already running (common on Windows),
+                # initialize() with no args attaches to it. Passing
+                # login/password/server would force a re-login and can fail.
+                if self._settings.terminal_path:
+                    ok = mt5.initialize(path=self._settings.terminal_path)
+                else:
+                    ok = mt5.initialize()
             except Exception as exc:  # module raises on bad args
                 last_err = exc
                 ok = False
             if ok:
                 self._initialized = True
-                log.info(
-                    "mt5_initialized server=%s login=%d mode=%s",
-                    self._settings.server,
-                    self._settings.login,
-                    self._settings.mode,
-                )
-                return
+                # Verify the active account matches the configured one.
+                ai = mt5.account_info()
+                if ai is None or int(ai.login) != int(self._settings.login):
+                    log.warning(
+                        "mt5_account_mismatch configured=%s active=%s",
+                        self._settings.login,
+                        getattr(ai, "login", None),
+                    )
+                    last_err = InitializeError(
+                        f"MT5 terminal active account {getattr(ai, 'login', None)} "
+                        f"!= configured {self._settings.login}; login the correct "
+                        "account in the terminal or fix MT5_LOGIN"
+                    )
+                    ok = False
+                else:
+                    log.info(
+                        "mt5_initialized server=%s login=%d mode=%s",
+                        self._settings.server,
+                        self._settings.login,
+                        self._settings.mode,
+                    )
+                    return
             last_err = last_err or VenueUnavailableError(
                 f"mt5.initialize failed (attempt {attempt})"
             )
@@ -134,6 +151,13 @@ class Mt5Client:
             raise SymbolUnavailableError(f"symbol {symbol!r} not found. {self._last_error()}")
         return info
 
+    def symbol_select(self, symbol: str, enable: bool = True) -> bool:
+        """Enable/disable a symbol in Market Watch (needed before trading)."""
+        try:
+            return bool(self._module().symbol_select(symbol, enable))
+        except Exception:
+            return False
+
     def tick(self, symbol: str) -> Any:
         tick = self._module().symbol_info_tick(symbol)
         if tick is None:
@@ -152,8 +176,10 @@ class Mt5Client:
             raise DisconnectedError(f"orders_get() returned None. {self._last_error()}")
         return list(orders)
 
-    def history(self, *, from_ms: int, to_ms: int) -> list[Any]:
-        deals = self._module().history_deals_get(from_ms, to_ms)
+    def history(self, *, since: datetime, to: datetime) -> list[Any]:
+        """Fetch deal history in a window. Takes datetime (int ms overflows
+        C long on Windows)."""
+        deals = self._module().history_deals_get(since, to)
         if deals is None:
             raise DisconnectedError(f"history_deals_get() returned None. {self._last_error()}")
         return list(deals)
@@ -176,9 +202,13 @@ class Mt5Client:
 
     def deals_by_comment(self, comment: str) -> list[Any]:
         """Fetch deals matching a comment (idempotency lookup §4.3.2)."""
-        now_ms = int(time.time() * 1000)
-        from_ms = now_ms - 24 * 3600 * 1000
-        deals = self._module().history_deals_get(from_ms, now_ms)
+        from datetime import UTC, datetime, timedelta
+
+        now = datetime.now(UTC)
+        since = now - timedelta(days=1)
+        # history_deals_get() takes datetime objects; int ms overflows C long
+        # on Windows (OverflowError). Use datetime to stay platform-safe.
+        deals = self._module().history_deals_get(since, now)
         if deals is None:
             raise DisconnectedError(f"history_deals_get() returned None. {self._last_error()}")
         return [d for d in deals if str(getattr(d, "comment", "") or "") == comment]

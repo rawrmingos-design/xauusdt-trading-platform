@@ -115,6 +115,10 @@ class Mt5Writer:
         """Expose order_check for pre-trade validation (no state change)."""
         self._mode_guard("write")
         self._validate_sl_tp(intent)
+        if symbol_info is None:
+            symbol_info = self._client.symbol_info(intent.symbol)
+            if symbol_info is None:
+                raise OrderValidationError(f"symbol {intent.symbol} not found at venue")
         self._validate_volume(intent, symbol_info)
         # A transient request_id for check (persisted before send in submit()).
         rid = f"check-{int(self._store.latest_seq()) + 1}"
@@ -132,6 +136,12 @@ class Mt5Writer:
         """
         self._mode_guard("write")
         self._validate_sl_tp(intent)
+        if symbol_info is None:
+            symbol_info = self._client.symbol_info(intent.symbol)
+            if symbol_info is None:
+                raise OrderValidationError(f"symbol {intent.symbol} not found at venue")
+        # Ensure the symbol is active in Market Watch (required for order_check).
+        self._client.symbol_select(intent.symbol, enable=True)
         self._validate_volume(intent, symbol_info)
 
         # --- persist-before-send: allocate + persist comment FIRST
@@ -268,12 +278,15 @@ class Mt5Writer:
                 tp=intent.take_profit,
                 magic=self._settings.magic,
                 comment=request_id,
+                type_filling=self._filling_for(intent.symbol),
             )
             check = self._client.order_check(req.to_dict())
         except ExecutionError as exc:
             return ExecutionResult.rejected("venue_error", str(exc))
         if check is None:
-            return ExecutionResult.rejected("check_failed", "order_check returned None")
+            # Attach terminal last_error() detail — critical for remote debug.
+            detail = getattr(self._client, "_last_error", lambda: "")()
+            return ExecutionResult.rejected("check_failed", f"order_check returned None. {detail}")
         retcode = int(getattr(check, "retcode", -1))
         if retcode == 0:  # TRADE_RETCODE_DONE == 0 for order_check
             return ExecutionResult.accepted(venue_order_id=request_id, state=OrderState.VALIDATED)
@@ -297,6 +310,7 @@ class Mt5Writer:
                 tp=intent.take_profit,
                 magic=self._settings.magic,
                 comment=request_id,
+                type_filling=self._filling_for(intent.symbol),
             )
             send = self._client.order_send(req.to_dict())
         except ExecutionError as exc:
@@ -358,6 +372,25 @@ class Mt5Writer:
         if intent.kind == OrderKind.STOP:
             return 4 if intent.side == OrderSide.LONG else 5
         raise ValueError(f"unsupported kind {intent.kind!r}")
+
+    def _filling_for(self, symbol: str) -> int:
+        """Pick a valid filling mode from symbol info.
+
+        ``filling_mode`` is a bitmask of SYMBOL_FILLING_* flags (FOK=1,
+        IOC=2). The trade request field ``type_filling`` uses the
+        ORDER_FILLING_* enum (FOK=0, IOC=1, RETURN=2) — the two spaces are
+        DIFFERENT value sets; passing the bitmask directly produces
+        TRADE_RETCODE_INVALID_FILL (10030). Map explicitly.
+        """
+        info = self._client.symbol_info(symbol)
+        if info is None:
+            return 1  # ORDER_FILLING_IOC (conservative default)
+        mode = int(getattr(info, "filling_mode", 0) or 0)
+        if mode & 2:  # SYMBOL_FILLING_IOC
+            return 1  # ORDER_FILLING_IOC
+        if mode & 1:  # SYMBOL_FILLING_FOK
+            return 0  # ORDER_FILLING_FOK
+        return 2  # ORDER_FILLING_RETURN (fallback)
 
     # ------------------------------------------------------------ idempotency
 
@@ -460,6 +493,7 @@ class Mt5Writer:
             magic=self._settings.magic,
             comment=f"close-{ticket}",
             ticket=ticket,
+            type_filling=self._filling_for(symbol),
         )
         try:
             res = self._client.order_send(req.to_dict())

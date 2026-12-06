@@ -28,6 +28,7 @@ from xauusdt.execution.models import (
     PositionSnapshot,
     SymbolInfo,
 )
+from xauusdt.execution.mt5.bridge_client import Mt5BridgeClient
 from xauusdt.execution.mt5.client import Mt5Client
 from xauusdt.execution.mt5.config import AccountMode, ExecutionEnvironment, Mt5Settings
 from xauusdt.execution.mt5.mapper import (
@@ -50,7 +51,9 @@ class Mt5ExecutionAdapter(AbstractExecutionAdapter):
 
     def __init__(self, settings: Mt5Settings, store: Mt5IntentStore | None = None) -> None:
         self._settings = settings
-        self._client = Mt5Client(settings)
+        self._client: Mt5Client | Mt5BridgeClient = (
+            Mt5BridgeClient(settings) if settings.bridge_enabled else Mt5Client(settings)
+        )
         self._resolved_symbol: str | None = None
         self._env: ExecutionEnvironment | None = None
         self._store = store or Mt5IntentStore(":memory:")

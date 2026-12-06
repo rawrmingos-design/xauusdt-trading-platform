@@ -99,7 +99,10 @@ class FakeClient:
     def deals_by_comment(self, comment: str):
         return [d for d in self.deals_list if d.comment == comment]
 
-    def history(self, *, from_ms: int, to_ms: int):
+    def symbol_select(self, symbol: str, enable: bool = True):
+        return True
+
+    def history(self, *, since, to):
         return self.deals_list
 
     # write path

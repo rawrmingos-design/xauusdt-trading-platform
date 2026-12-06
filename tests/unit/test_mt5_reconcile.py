@@ -70,7 +70,7 @@ class FakeClient:
     def orders(self):
         return self.orders_list
 
-    def history(self, *, from_ms: int, to_ms: int):
+    def history(self, *, since, to):
         return self.deals_list
 
     def account_info(self):

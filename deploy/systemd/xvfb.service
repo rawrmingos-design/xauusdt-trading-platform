@@ -1,0 +1,16 @@
+# Xvfb virtual display for MT5 terminal (VPS2 topup-engine)
+# User: fahmi (owns ~/.wine prefix)
+[Unit]
+Description=X virtual framebuffer for MT5 terminal
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/Xvfb :99 -screen 0 1280x800x24 -ac +extension GLX +render -noreset
+Restart=always
+RestartSec=3
+User=fahmi
+Group=fahmi
+
+[Install]
+WantedBy=multi-user.target

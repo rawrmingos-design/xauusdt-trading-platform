@@ -36,6 +36,24 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+
+def _load_dotenv(path: Path) -> None:
+    """Minimal stdlib .env loader — never overrides existing env vars."""
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_dotenv(Path(__file__).resolve().parent / ".env")
+
 from xauusdt.execution.errors import ModeGuardError, OrderValidationError  # noqa: E402
 from xauusdt.execution.models import OrderKind, OrderSide  # noqa: E402
 from xauusdt.execution.mt5.adapter import Mt5ExecutionAdapter  # noqa: E402
@@ -98,8 +116,21 @@ def main() -> int:
             take_profit=entry_price + args.tp_offset,
         )
 
-        # 6. submit (full flow: validate → SL/TP → persist → idempotency →
-        #    order_check → order_send → classify → reconcile → persist truth)
+        # 6. Dry-run must stop at order_check. It must never call place_order,
+        #    because place_order includes order_send by contract.
+        if args.dry_run:
+            print(
+                f"[..] checking BUY {args.volume} {symbol} "
+                f"SL={intent.stop_loss:.2f} TP={intent.take_profit:.2f}"
+            )
+            res = adapter.check_order(intent)
+            print(
+                f"[{'ok' if res.ok else 'FAIL'}] order_check: {res.message} "
+                f"state={res.state.value if res.state else '?'}"
+            )
+            return 0 if res.ok else 1
+
+        # Live/demo write path: submit performs order_check then order_send.
         print(
             f"[..] submitting BUY {args.volume} {symbol} "
             f"SL={intent.stop_loss:.2f} TP={intent.take_profit:.2f}"

@@ -12,6 +12,7 @@ execution state must never mix with paper run data.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import sqlite3
@@ -116,9 +117,11 @@ class Mt5IntentStore:
     ) -> str:
         """Persist-before-send: create the intent row + comment atomically.
 
-        Returns the request_id (comment ``xauusdt-<run_id>-<seq>``). The row
+        Returns the request_id (comment ``xauusdt-<run_hash>-<seq>``). The row
         exists in the DB BEFORE the caller sends anything to the venue, so a
-        crash mid-send leaves a recoverable record.
+        crash mid-send leaves a recoverable record. The comment must fit the
+        MQL5 31-char limit — ``run_hash`` is a stable 8-char digest of the
+        run_id (not the full id).
 
         ``dedupe=True`` (default): if an identical intent (same magic/symbol/
         side/kind/volume/sl/tp) is still active, return its existing
@@ -148,7 +151,8 @@ class Mt5IntentStore:
         now = _now_utc()
         with self._conn:
             seq = self.next_seq()
-            request_id = f"xauusdt-{run_id}-{seq:08d}"
+            run_hash = hashlib.sha256(run_id.encode()).hexdigest()[:8]
+            request_id = f"xauusdt-{run_hash}-{seq:08d}"
             self._conn.execute(
                 "INSERT INTO mt5_intents (request_id, magic, symbol, side, kind, "
                 "volume, entry_price, stop_loss, take_profit, state, created_at, updated_at) "

@@ -1,0 +1,25 @@
+# MT5 Exness terminal under Wine (VPS2 topup-engine)
+# User: fahmi — prefix ~/.wine, terminal at drive_c/Program Files/MetaTrader 5 EXNESS
+# NOTE: systemd ExecStart splits on whitespace; quote the exe path (no backslash
+# escapes — systemd unescapes `\ ` into a literal backslash+space).
+[Unit]
+Description=MetaTrader5 EXNESS terminal (Wine, headless)
+After=xvfb.service network-online.target
+Wants=xvfb.service
+
+[Service]
+Type=simple
+User=fahmi
+Group=fahmi
+Environment=DISPLAY=:99
+Environment=WINEPREFIX=/home/fahmi/.wine
+Environment=WINEDEBUG=-all
+Environment=WINEARCH=win64
+WorkingDirectory=/home/fahmi/.wine/drive_c/Program Files/MetaTrader 5 EXNESS
+ExecStartPre=/bin/sleep 5
+ExecStart=/usr/bin/wine "/home/fahmi/.wine/drive_c/Program Files/MetaTrader 5 EXNESS/terminal64.exe"
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

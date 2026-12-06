@@ -154,6 +154,7 @@ class Mt5OrderRequest:
     magic: int = 0
     comment: str = ""
     ticket: int = 0  # modify/close target
+    type_filling: int = 2  # SYMBOL_FILLING_IOC default; overridden from symbol info
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -168,4 +169,5 @@ class Mt5OrderRequest:
             "magic": self.magic,
             "comment": self.comment,
             "ticket": self.ticket,
+            "type_filling": self.type_filling,
         }

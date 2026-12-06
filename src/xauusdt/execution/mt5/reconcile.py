@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from xauusdt.execution.models import OrderState
@@ -48,11 +48,11 @@ class Mt5Reconciler:
     def __init__(self, client: Any) -> None:
         self._client = client
 
-    def _deals_since(self, since_ms: int) -> list[Any]:
+    def _deals_since(self, since: datetime) -> list[Any]:
         """Fetch deals with our comment prefix from the history window."""
-        now_ms = int(datetime.now(UTC).timestamp() * 1000)
+        now = datetime.now(UTC)
         try:
-            deals = self._client.history(from_ms=since_ms, to_ms=now_ms)
+            deals = self._client.history(since=since, to=now)
         except Exception:
             log.exception("reconcile_history_failed")
             return []
@@ -84,7 +84,7 @@ class Mt5Reconciler:
         self,
         intents: list[dict[str, Any]],
         *,
-        since_ms: int | None = None,
+        since: datetime | None = None,
         positions: list[Any] | None = None,
         orders: list[Any] | None = None,
         deals: list[Any] | None = None,
@@ -103,7 +103,7 @@ class Mt5Reconciler:
         if orders is None:
             orders = self._client.orders() or []
         if deals is None:
-            since = since_ms or self._default_since_ms()
+            since = since or self._default_since()
             deals = self._deals_since(since)
 
         for intent in intents:
@@ -161,6 +161,6 @@ class Mt5Reconciler:
         return report
 
     @staticmethod
-    def _default_since_ms() -> int:
+    def _default_since() -> datetime:
         # Default window: last 24h. Enough for demo reconciliation.
-        return int((datetime.now(UTC).timestamp() - 86400) * 1000)
+        return datetime.now(UTC) - timedelta(days=1)

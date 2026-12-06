@@ -1,0 +1,20 @@
+[Unit]
+Description=MT5 JSON bridge (Wine Python)
+After=mt5-terminal.service network-online.target
+Wants=mt5-terminal.service
+
+[Service]
+Type=simple
+User=fahmi
+Group=fahmi
+Environment=DISPLAY=:99
+Environment=WINEPREFIX=/home/fahmi/.wine
+Environment=WINEDEBUG=-all
+WorkingDirectory=/home/fahmi
+ExecStart=/usr/bin/wine C:\\Python311\\python.exe C:\\Python311\\bridge_server.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+
